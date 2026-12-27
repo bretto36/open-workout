@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/bundle.schema.json",
+  "title": "Open Training Bundle",
+  "description": "A plan together with every workout it references, for sharing as one file.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "open-training-bundle" },
+    "formatVersion": { "$ref": "common.schema.json#/$defs/formatVersion" },
+    "plan": { "$ref": "plan.schema.json" },
+    "workouts": { "type": "array", "minItems": 1, "items": { "$ref": "workout.schema.json" } },
+    "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+  },
+  "required": ["format", "formatVersion", "plan", "workouts"],
+  "additionalProperties": false
+}

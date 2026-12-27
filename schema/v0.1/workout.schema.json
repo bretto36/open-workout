@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/workout.schema.json",
+  "title": "Open Workout",
+  "description": "One self-contained session. It knows nothing about plans, weeks or progression.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "open-workout" },
+    "formatVersion": { "$ref": "common.schema.json#/$defs/formatVersion" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "version": { "$ref": "common.schema.json#/$defs/documentVersion" },
+    "title": { "$ref": "common.schema.json#/$defs/title" },
+    "description": { "$ref": "common.schema.json#/$defs/text" },
+    "tags": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "level": { "$ref": "common.schema.json#/$defs/level" },
+    "estimatedMinutes": { "type": "integer", "minimum": 1 },
+    "exercises": {
+      "description": "Every exercise used in this workout, keyed by exercise ID.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/exercise" }
+    },
+    "blocks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/block" } },
+    "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+  },
+  "required": ["format", "formatVersion", "id", "version", "title", "exercises", "blocks"],
+  "additionalProperties": false,
+  "$defs": {
+    "exercise": {
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/title" },
+        "category": { "enum": ["strength", "cardio", "mobility", "plyometric", "skill"] },
+        "equipment": {
+          "description": "Everything required. An empty array means no equipment.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/id" },
+          "uniqueItems": true
+        },
+        "muscles": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+        "alternatives": {
+          "description": "IDs of substitutes, which must also be defined in exercises.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/id" },
+          "uniqueItems": true
+        },
+        "instructions": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["name", "category", "equipment"],
+      "additionalProperties": false
+    },
+    "block": {
+      "type": "object",
+      "properties": {
+        "title": { "$ref": "common.schema.json#/$defs/title" },
+        "role": { "enum": ["warmup", "main", "accessory", "cooldown"] },
+        "structure": { "$ref": "#/$defs/structure" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } },
+        "notes": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["role", "structure", "steps"],
+      "additionalProperties": false
+    },
+    "structure": {
+      "description": "How the steps repeat.",
+      "type": "object",
+      "required": ["type"],
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [
+        {
+          "description": "Do all steps in order, count times.",
+          "properties": {
+            "type": { "const": "rounds" },
+            "count": { "type": "integer", "minimum": 1 },
+            "restBetweenRoundsSeconds": { "$ref": "common.schema.json#/$defs/seconds" }
+          },
+          "required": ["type", "count"],
+          "additionalProperties": false
+        },
+        {
+          "description": "As many rounds as possible within durationSeconds.",
+          "properties": {
+            "type": { "const": "amrap" },
+            "durationSeconds": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["type", "durationSeconds"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Start all steps at the beginning of each interval, resting for whatever time is left. Use 60 for every minute on the minute.",
+          "properties": {
+            "type": { "const": "emom" },
+            "intervalSeconds": { "type": "integer", "minimum": 1 },
+            "count": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["type", "intervalSeconds", "count"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Complete count rounds as fast as possible.",
+          "properties": {
+            "type": { "const": "for-time" },
+            "count": { "type": "integer", "minimum": 1 },
+            "timeCapSeconds": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["type", "count"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step": {
+      "type": "object",
+      "required": ["type"],
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [{ "$ref": "#/$defs/workStep" }, { "$ref": "#/$defs/restStep" }]
+    },
+    "workStep": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "type": { "const": "work" },
+        "exercise": { "$ref": "common.schema.json#/$defs/id" },
+        "sets": { "description": "Sets per round of the block.", "type": "integer", "minimum": 1, "default": 1 },
+        "volume": { "$ref": "common.schema.json#/$defs/volume" },
+        "intensity": { "$ref": "common.schema.json#/$defs/intensities" },
+        "conditions": {
+          "description": "Settings that all apply at once, alongside the intensity.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "common.schema.json#/$defs/condition" }
+        },
+        "restSeconds": {
+          "description": "Rest after each set, including the last.",
+          "$ref": "common.schema.json#/$defs/seconds"
+        },
+        "notes": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["id", "type", "exercise", "volume"],
+      "additionalProperties": false
+    },
+    "restStep": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "type": { "const": "rest" },
+        "mode": { "enum": ["passive", "active"] },
+        "exercise": { "description": "What to do during active rest.", "$ref": "common.schema.json#/$defs/id" },
+        "volume": { "$ref": "common.schema.json#/$defs/volume" },
+        "intensity": { "$ref": "common.schema.json#/$defs/intensities" },
+        "notes": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["id", "type", "mode", "volume"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/plan.schema.json",
+  "title": "Open Training Plan",
+  "description": "Which workouts to do, when, and how they change over time. Workouts are referenced, never embedded.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "open-training-plan" },
+    "formatVersion": { "$ref": "common.schema.json#/$defs/formatVersion" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "version": { "$ref": "common.schema.json#/$defs/documentVersion" },
+    "title": { "$ref": "common.schema.json#/$defs/title" },
+    "description": { "$ref": "common.schema.json#/$defs/text" },
+    "goals": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" }, "uniqueItems": true },
+    "level": { "$ref": "common.schema.json#/$defs/level" },
+    "assumptions": {
+      "description": "What the author assumed about the person or their equipment.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/text" }
+    },
+    "durationWeeks": { "type": "integer", "minimum": 1, "maximum": 104 },
+    "workouts": {
+      "description": "Workouts used by this plan, keyed by a short local name.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/workoutReference" }
+    },
+    "schedule": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scheduleEntry" } },
+    "progressions": { "type": "array", "items": { "$ref": "#/$defs/progression" } },
+    "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+  },
+  "required": ["format", "formatVersion", "id", "version", "title", "durationWeeks", "workouts", "schedule"],
+  "additionalProperties": false,
+  "$defs": {
+    "workoutReference": {
+      "description": "Points to one exact version of a workout.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "version": { "$ref": "common.schema.json#/$defs/documentVersion" }
+      },
+      "required": ["id", "version"],
+      "additionalProperties": false
+    },
+    "scheduleEntry": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "weeks": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "day": { "description": "Day of the plan week. Day 1 is whichever day the person starts.", "type": "integer", "minimum": 1, "maximum": 7 },
+        "workout": { "description": "A key from workouts.", "$ref": "common.schema.json#/$defs/id" },
+        "optional": { "type": "boolean", "default": false },
+        "adjustments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/adjustment" } },
+        "notes": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["id", "weeks", "day", "workout"],
+      "additionalProperties": false
+    },
+    "adjustment": {
+      "description": "Replaces fields of one step for this schedule entry only.",
+      "type": "object",
+      "properties": {
+        "step": { "$ref": "common.schema.json#/$defs/id" },
+        "set": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "sets": { "type": "integer", "minimum": 1 },
+            "volume": { "$ref": "common.schema.json#/$defs/volume" },
+            "intensity": { "$ref": "common.schema.json#/$defs/intensities" },
+            "restSeconds": { "$ref": "common.schema.json#/$defs/seconds" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["step", "set"],
+      "additionalProperties": false
+    },
+    "progression": {
+      "type": "object",
+      "properties": {
+        "workout": { "description": "A key from workouts.", "$ref": "common.schema.json#/$defs/id" },
+        "step": { "$ref": "common.schema.json#/$defs/id" },
+        "when": {
+          "description": "all-sets-at-max-volume: every set reached the top of its volume target. session-completed: after each completed session. week-completed: after each plan week in which it was completed.",
+          "enum": ["all-sets-at-max-volume", "session-completed", "week-completed"]
+        },
+        "change": { "$ref": "#/$defs/change" },
+        "notes": { "$ref": "common.schema.json#/$defs/text" }
+      },
+      "required": ["workout", "step", "when", "change"],
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "required": ["type"],
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [
+        {
+          "description": "Add to the load last used.",
+          "properties": {
+            "type": { "const": "load" },
+            "add": { "type": "number", "exclusiveMinimum": 0 },
+            "unit": { "enum": ["kg", "lb"] }
+          },
+          "required": ["type", "add", "unit"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Add to the volume target, in the unit of the step's volume type.",
+          "properties": {
+            "type": { "const": "volume" },
+            "add": { "type": "number", "exclusiveMinimum": 0 }
+          },
+          "required": ["type", "add"],
+          "additionalProperties": false
+        },
+        {
+          "description": "Add sets.",
+          "properties": {
+            "type": { "const": "sets" },
+            "add": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["type", "add"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

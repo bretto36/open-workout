@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/catalogue.schema.json",
+  "title": "Open Exercise Catalogue",
+  "description": "Canonical exercise IDs and the other names people use for them.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "open-exercise-catalogue" },
+    "formatVersion": { "$ref": "common.schema.json#/$defs/formatVersion" },
+    "version": { "$ref": "common.schema.json#/$defs/documentVersion" },
+    "exercises": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/exercise" }
+    }
+  },
+  "required": ["format", "formatVersion", "version", "exercises"],
+  "additionalProperties": false,
+  "$defs": {
+    "exercise": {
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/title" },
+        "category": { "$ref": "workout.schema.json#/$defs/exercise/properties/category" },
+        "equipment": {
+          "description": "Everything required. An empty array means no equipment.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ab-wheel", "air-bike", "barbell", "battle-ropes", "bench", "bicycle", "box", "cable-machine",
+              "calf-raise-machine", "chest-press-machine", "dip-bars", "dumbbell", "elliptical", "ez-bar",
+              "foam-roller", "hack-squat-machine", "hip-abduction-machine", "hip-adduction-machine", "jump-rope",
+              "kettlebell", "landmine", "leg-curl-machine", "leg-extension-machine", "leg-press-machine",
+              "medicine-ball", "nordic-anchor", "pec-deck", "pool", "preacher-bench", "pull-up-bar", "rack",
+              "resistance-band", "reverse-hyper-machine", "roman-chair", "rowing-machine", "shoulder-press-machine",
+              "ski-erg", "sled", "smith-machine", "stair-climber", "stationary-bike", "suspension-trainer",
+              "trap-bar", "treadmill"
+            ]
+          }
+        },
+        "muscles": {
+          "description": "Main muscles worked, most important first. Omitted for general cardio.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "abductors", "abs", "adductors", "biceps", "calves", "chest", "forearms", "glutes", "hamstrings",
+              "hip-flexors", "lats", "lower-back", "obliques", "quadriceps", "rear-shoulders", "shins",
+              "shoulders", "traps", "triceps", "upper-back"
+            ]
+          }
+        },
+        "alternatives": {
+          "description": "IDs of reasonable substitutes, best first.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/id" },
+          "uniqueItems": true
+        },
+        "aliases": {
+          "description": "Other names for exactly this exercise. No name may point to two exercises.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/title" },
+          "uniqueItems": true
+        }
+      },
+      "required": ["name", "category", "equipment"],
+      "additionalProperties": false
+    }
+  }
+}

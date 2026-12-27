@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/common.schema.json",
+  "title": "Open Workout shared definitions",
+  "$defs": {
+    "id": {
+      "description": "Lowercase words separated by hyphens, e.g. back-squat.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "formatVersion": { "const": "0.1.0" },
+    "documentVersion": {
+      "description": "Increase whenever the published content changes.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "text": { "type": "string", "maxLength": 5000 },
+    "level": { "enum": ["beginner", "intermediate", "advanced"] },
+    "seconds": { "type": "integer", "minimum": 0 },
+    "extensions": {
+      "description": "Custom data. Apps must preserve it and may ignore it.",
+      "type": "object"
+    },
+    "valueOrRange": {
+      "description": "Use value for an exact target, or min and/or max for a range. Never both.",
+      "anyOf": [{ "required": ["value"] }, { "required": ["min"] }, { "required": ["max"] }],
+      "dependentSchemas": { "value": { "properties": { "min": false, "max": false } } }
+    },
+
+    "volume": {
+      "description": "How much work to do.",
+      "type": "object",
+      "required": ["type"],
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [
+        { "$ref": "#/$defs/volumeReps" },
+        { "$ref": "#/$defs/volumeMeasured" },
+        { "$ref": "#/$defs/volumeUnbounded" }
+      ]
+    },
+    "volumeReps": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "reps" },
+        "value": { "type": "integer", "minimum": 1 },
+        "min": { "type": "integer", "minimum": 1 },
+        "max": { "type": "integer", "minimum": 1 },
+        "perSide": { "description": "True when the target applies to each side separately.", "type": "boolean", "default": false }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "volumeMeasured": {
+      "description": "duration is in seconds, distance in metres, calories in kcal.",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["duration", "distance", "calories"] },
+        "value": { "type": "number", "exclusiveMinimum": 0 },
+        "min": { "type": "number", "exclusiveMinimum": 0 },
+        "max": { "type": "number", "exclusiveMinimum": 0 },
+        "perSide": { "description": "True when the target applies to each side separately.", "type": "boolean", "default": false }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "volumeUnbounded": {
+      "description": "to-failure: continue until no more good reps are possible. open: the person decides.",
+      "type": "object",
+      "properties": { "type": { "enum": ["to-failure", "open"] } },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+
+    "intensities": {
+      "description": "Alternative ways to express the same effort. The first is the main target; the rest are fallbacks.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/intensity" }
+    },
+    "intensity": {
+      "description": "How hard to work.",
+      "type": "object",
+      "required": ["type"],
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [
+        { "$ref": "#/$defs/intensityLoad" },
+        { "$ref": "#/$defs/intensityPercent" },
+        { "$ref": "#/$defs/intensityRpe" },
+        { "$ref": "#/$defs/intensityRir" },
+        { "$ref": "#/$defs/intensityMeasured" },
+        { "$ref": "#/$defs/intensityBodyweight" }
+      ]
+    },
+    "intensityLoad": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "load" },
+        "value": { "type": "number", "minimum": 0 },
+        "min": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "minimum": 0 },
+        "unit": { "enum": ["kg", "lb"] },
+        "basis": {
+          "description": "total: everything lifted, including the bar. per-implement: each dumbbell or kettlebell.",
+          "enum": ["total", "per-implement"],
+          "default": "total"
+        }
+      },
+      "required": ["type", "unit"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "intensityPercent": {
+      "description": "Whole percentages: 80 means 80%, not 0.8.",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["percent-1rm", "heart-rate-percent-max", "percent-ftp"] },
+        "value": { "type": "number", "minimum": 1, "maximum": 300 },
+        "min": { "type": "number", "minimum": 1, "maximum": 300 },
+        "max": { "type": "number", "minimum": 1, "maximum": 300 }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "intensityRpe": {
+      "description": "Rating of perceived exertion, 1 (very easy) to 10 (maximal).",
+      "type": "object",
+      "properties": {
+        "type": { "const": "rpe" },
+        "value": { "type": "number", "minimum": 1, "maximum": 10 },
+        "min": { "type": "number", "minimum": 1, "maximum": 10 },
+        "max": { "type": "number", "minimum": 1, "maximum": 10 }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "intensityRir": {
+      "description": "Reps in reserve: how many more good reps would have been possible.",
+      "type": "object",
+      "properties": {
+        "type": { "const": "rir" },
+        "value": { "type": "number", "minimum": 0, "maximum": 10 },
+        "min": { "type": "number", "minimum": 0, "maximum": 10 },
+        "max": { "type": "number", "minimum": 0, "maximum": 10 }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "intensityMeasured": {
+      "description": "heart-rate is in beats per minute, pace in seconds per kilometre (min is the faster end), power in watts.",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["heart-rate", "pace", "power"] },
+        "value": { "type": "number", "exclusiveMinimum": 0 },
+        "min": { "type": "number", "exclusiveMinimum": 0 },
+        "max": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    },
+    "intensityBodyweight": {
+      "type": "object",
+      "properties": { "type": { "const": "bodyweight" } },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+
+    "condition": {
+      "description": "incline is a percent grade and may be negative. cadence is per minute (steps, pedal revolutions or strokes).",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["incline", "cadence"] },
+        "value": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "allOf": [{ "$ref": "#/$defs/valueOrRange" }]
+    }
+  }
+}
