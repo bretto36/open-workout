@@ -15,20 +15,22 @@ for (const [format, name] of [
   ['open-training-plan', 'plan'],
   ['open-training-bundle', 'bundle'],
   ['open-exercise-catalogue', 'catalogue'],
+  ['open-workout-log', 'log'],
 ]) {
   schemas[format] = ajv.compile(loadSchema(name));
 }
 
 /**
- * Validate a parsed workout, plan, bundle or exercise catalogue.
+ * Validate a parsed workout, plan, bundle, workout log or exercise catalogue.
  *
  * Pass `workouts` (parsed workout documents) with a plan to also check that
  * its references and step IDs exist. Bundles always get those checks.
+ * Pass `workouts` and `plans` with a log to check what it refers to.
  *
  * @returns {{ valid: boolean, errors: Issue[], warnings: Issue[] }}
  * @typedef {{ path: string, message: string }} Issue `path` is a JSON Pointer.
  */
-export function validate(doc, { workouts } = {}) {
+export function validate(doc, { workouts, plans } = {}) {
   const errors = [];
   const warnings = [];
   const report = {
@@ -57,6 +59,11 @@ export function validate(doc, { workouts } = {}) {
   }
   if (format === 'open-training-bundle') checkBundle(doc, report);
   if (format === 'open-exercise-catalogue') checkCatalogue(doc, report);
+  if (format === 'open-workout-log') {
+    checkLog(doc, report);
+    if (workouts) checkLogAgainstWorkout(doc, workouts, report);
+    if (plans) checkLogAgainstPlan(doc, plans, report);
+  }
 
   return { valid: errors.length === 0, errors, warnings };
 }
@@ -243,4 +250,109 @@ function checkBundle(bundle, report) {
     checkWorkout(workout, at, report);
   });
   checkPlanAgainstWorkouts(bundle.plan, bundle.workouts, '/plan', report);
+}
+
+function checkLog(log, report) {
+  checkAgainstCatalogue(log.exercises, '/exercises', report);
+
+  checkDate(log.startedAt, '/startedAt', report);
+  if (log.endedAt) {
+    checkDate(log.endedAt, '/endedAt', report);
+    if (Date.parse(log.endedAt) < Date.parse(log.startedAt)) report.error('/endedAt', 'is before startedAt');
+  }
+  if (log.plan) checkDate(log.plan.startedOn, '/plan/startedOn', report);
+
+  const seen = new Set();
+  log.sets.forEach((set, i) => {
+    const at = `/sets/${i}`;
+    if (!Object.hasOwn(log.exercises, set.exercise)) {
+      report.error(`${at}/exercise`, `"${set.exercise}" is not defined in exercises`);
+    }
+    if (set.completedAt) checkDate(set.completedAt, `${at}/completedAt`, report);
+    if (set.step === undefined) return;
+    if (!log.workout) report.error(`${at}/step`, 'needs a workout to refer to');
+
+    const { step, round = 1, set: number = 1, side = 'each' } = set;
+    const key = `${step}/${round}/${number}/${side}`;
+    if (seen.has(key)) report.error(at, `step "${step}" round ${round} set ${number} is logged more than once`);
+    seen.add(key);
+  });
+
+  const blocks = new Set();
+  log.blockResults?.forEach(({ block }, i) => {
+    if (blocks.has(block)) report.error(`/blockResults/${i}/block`, `block ${block} has more than one result`);
+    blocks.add(block);
+  });
+}
+
+/** The schema checks the shape of a date; this catches days that do not exist, such as 30 February. */
+function checkDate(text, path, report) {
+  const day = text.slice(0, 10);
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) {
+    report.error(path, `"${day}" is not a real date`);
+  }
+}
+
+function checkLogAgainstWorkout(log, workouts, report) {
+  if (!log.workout) return;
+  const workout = workouts.find((candidate) => versionKey(candidate) === versionKey(log.workout));
+  if (!workout) {
+    report.error('/workout', `workout "${log.workout.id}" version ${log.workout.version} was not provided`);
+    return;
+  }
+
+  const steps = new Map(workout.blocks.flatMap((block) => block.steps.map((step) => [step.id, { step, block }])));
+
+  for (const [id, targets] of Object.entries(log.targets ?? {})) {
+    const found = steps.get(id);
+    if (!found) report.error(`/targets/${id}`, `step "${id}" does not exist in the workout`);
+    else if (found.step.type === 'rest') {
+      for (const field of ['sets', 'restSeconds']) {
+        if (field in targets) report.error(`/targets/${id}/${field}`, `cannot be set on rest step "${id}"`);
+      }
+    }
+  }
+
+  log.sets.forEach((set, i) => {
+    if (set.step === undefined) return;
+    const at = `/sets/${i}`;
+    const found = steps.get(set.step);
+    if (!found) {
+      report.error(`${at}/step`, `step "${set.step}" does not exist in the workout`);
+      return;
+    }
+    if (found.step.type === 'rest') report.error(`${at}/step`, `"${set.step}" is a rest step and is not logged`);
+    // AMRAP blocks have no count, so any round is possible.
+    const { count } = found.block.structure;
+    if (set.round > count) report.error(`${at}/round`, `round ${set.round} is beyond the block's ${count}`);
+  });
+
+  log.blockResults?.forEach(({ block }, i) => {
+    if (block > workout.blocks.length) {
+      report.error(`/blockResults/${i}/block`, `the workout has only ${workout.blocks.length} blocks`);
+    }
+  });
+}
+
+function checkLogAgainstPlan(log, plans, report) {
+  if (!log.plan) return;
+  const plan = plans.find((candidate) => versionKey(candidate) === versionKey(log.plan));
+  if (!plan) {
+    report.error('/plan', `plan "${log.plan.id}" version ${log.plan.version} was not provided`);
+    return;
+  }
+
+  const entry = plan.schedule.find(({ id }) => id === log.plan.scheduleEntry);
+  if (!entry) {
+    report.error('/plan/scheduleEntry', `"${log.plan.scheduleEntry}" does not exist in the plan`);
+    return;
+  }
+  if (!entry.weeks.includes(log.plan.week)) {
+    report.error('/plan/week', `"${entry.id}" is not scheduled in week ${log.plan.week}`);
+  }
+  const scheduled = plan.workouts[entry.workout];
+  if (scheduled && versionKey(scheduled) !== versionKey(log.workout)) {
+    report.error('/workout', `"${entry.id}" uses workout "${scheduled.id}" version ${scheduled.version}`);
+  }
 }

@@ -11,6 +11,7 @@ An open JSON format for workouts and training plans, covering strength and cardi
 | [Workout](schema/v0.1/workout.schema.json) | `open-workout` | One session, complete on its own |
 | [Plan](schema/v0.1/plan.schema.json) | `open-training-plan` | Which workouts, when, and how they change over time |
 | [Bundle](schema/v0.1/bundle.schema.json) | `open-training-bundle` | A plan plus its workouts, for sharing as one file |
+| [Log](schema/v0.1/log.schema.json) | `open-workout-log` | What one person actually did in one session |
 
 An agent returns a **bundle** when it writes a plan from scratch, or a **plan** when it picks from an existing workout library.
 
@@ -26,7 +27,7 @@ npm install
 npm run validate -- examples/plans/*.json examples/workouts/*.json
 ```
 
-Pass a plan's workouts along with it to check the links between them. From JavaScript:
+Pass a plan's workouts along with it to check the links between them. For a log, pass its workout and plan, or the bundle that holds both. From JavaScript:
 
 ```js
 import { validate } from 'open-workout';
@@ -82,6 +83,30 @@ findExerciseId('squat');          // undefined: could be several exercises
 - `progressions` build up across the plan. When an entry also adjusts the same field, the adjustment wins for that entry.
 - A `load` progression adds to the load the person last used, so a plan can progress without knowing their lifts in advance.
 
+## Logs
+
+A log records one finished session. Apps write logs; agents can read them to review progress or write the next plan. See the [strength](examples/logs/strength-a-week-2.json) and [conditioning](examples/logs/conditioning-mix.json) examples.
+
+- `sets` is a flat list of what was done, in order. Each cardio interval is also a set.
+- `step`, `round` and `set` link each set to the workout. Leave them out for extra work.
+- Sets that are missing were not attempted. `reps: 0` is a failed attempt.
+- `exercise` is what was actually done, so a substitute has a different ID from the step's exercise.
+- `targets` records what the app asked for when adjustments or progressions changed it. Other steps used the workout as written.
+- `blockResults` holds AMRAP and for-time scores, so nobody has to log every round.
+- Rest steps are not logged.
+- Omit `load` for plain bodyweight. Use the basis `added` for extra weight, or `assistance` for weight taken off.
+- `plan.startedOn` identifies one run of a plan, so repeating a plan starts fresh.
+
+Logs are personal data. Keep them private unless the person chooses to share them.
+
+### Applying progressions from logs
+
+1. Use logs with the same plan `id`, `version` and `startedOn`.
+2. Skip sessions whose schedule entry adjusts the step, so a deload never changes later targets.
+3. Count only sets of the step's own exercise, not substitutes or warm-ups.
+4. For `all-sets-at-max-volume`, every prescribed set in every round must reach `max`, or `value` if there is no range. Use the log's `targets` first, then the workout.
+5. For a `load` change, add to the lowest load used across those sets.
+
 ## Versioning
 
 - `formatVersion` is the version of this format. `version` is the version of the document.
@@ -103,6 +128,8 @@ Put it in `extensions`, under a key specific to your app. Apps must preserve ext
 
 ## Not covered yet
 
-- Athlete profiles and workout logs
+- Athlete profiles
+- Prescribing added weight or assistance on bodyweight exercises (logs can record both)
+- Several logs in one file, for exporting a history
 - Lifting tempo
 - A permanent home for the schemas: their `$id` URLs use `example.com` as a placeholder

@@ -24,7 +24,7 @@
       "type": "object",
       "minProperties": 1,
       "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
-      "additionalProperties": { "$ref": "#/$defs/workoutReference" }
+      "additionalProperties": { "$ref": "common.schema.json#/$defs/workoutReference" }
     },
     "schedule": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scheduleEntry" } },
     "progressions": { "type": "array", "items": { "$ref": "#/$defs/progression" } },
@@ -33,16 +33,6 @@
   "required": ["format", "formatVersion", "id", "version", "title", "durationWeeks", "workouts", "schedule"],
   "additionalProperties": false,
   "$defs": {
-    "workoutReference": {
-      "description": "Points to one exact version of a workout.",
-      "type": "object",
-      "properties": {
-        "id": { "$ref": "common.schema.json#/$defs/id" },
-        "version": { "$ref": "common.schema.json#/$defs/documentVersion" }
-      },
-      "required": ["id", "version"],
-      "additionalProperties": false
-    },
     "scheduleEntry": {
       "type": "object",
       "properties": {
@@ -68,17 +58,7 @@
       "type": "object",
       "properties": {
         "step": { "$ref": "common.schema.json#/$defs/id" },
-        "set": {
-          "type": "object",
-          "minProperties": 1,
-          "properties": {
-            "sets": { "type": "integer", "minimum": 1 },
-            "volume": { "$ref": "common.schema.json#/$defs/volume" },
-            "intensity": { "$ref": "common.schema.json#/$defs/intensities" },
-            "restSeconds": { "$ref": "common.schema.json#/$defs/seconds" }
-          },
-          "additionalProperties": false
-        }
+        "set": { "$ref": "common.schema.json#/$defs/stepTargets" }
       },
       "required": ["step", "set"],
       "additionalProperties": false

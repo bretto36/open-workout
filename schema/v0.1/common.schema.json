@@ -18,7 +18,30 @@
     "title": { "type": "string", "minLength": 1, "maxLength": 200 },
     "text": { "type": "string", "maxLength": 5000 },
     "level": { "enum": ["beginner", "intermediate", "advanced"] },
+    "exerciseCategory": { "enum": ["strength", "cardio", "mobility", "plyometric", "skill"] },
     "seconds": { "type": "integer", "minimum": 0 },
+    "workoutReference": {
+      "description": "Points to one exact version of a workout.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "$ref": "#/$defs/documentVersion" }
+      },
+      "required": ["id", "version"],
+      "additionalProperties": false
+    },
+    "stepTargets": {
+      "description": "Replacement targets for one workout step.",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "sets": { "type": "integer", "minimum": 1 },
+        "volume": { "$ref": "#/$defs/volume" },
+        "intensity": { "$ref": "#/$defs/intensities" },
+        "restSeconds": { "$ref": "#/$defs/seconds" }
+      },
+      "additionalProperties": false
+    },
     "extensions": {
       "description": "Custom data. Apps must preserve it and may ignore it.",
       "type": "object"

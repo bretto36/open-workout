@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/open-workout/v0.1/log.schema.json",
+  "title": "Open Workout Log",
+  "description": "What one person actually did in one session. Written by apps when the session ends.",
+  "type": "object",
+  "properties": {
+    "format": { "const": "open-workout-log" },
+    "formatVersion": { "$ref": "common.schema.json#/$defs/formatVersion" },
+    "id": { "description": "Unique to this session. A lowercase UUID works well.", "$ref": "common.schema.json#/$defs/id" },
+    "title": { "$ref": "common.schema.json#/$defs/title" },
+    "startedAt": { "$ref": "#/$defs/timestamp" },
+    "endedAt": { "$ref": "#/$defs/timestamp" },
+    "completed": {
+      "description": "True when the person finished the session, even if they skipped or changed some sets. False when they stopped early.",
+      "type": "boolean"
+    },
+    "workout": {
+      "description": "The exact workout followed. Omit for a session made up on the spot.",
+      "$ref": "common.schema.json#/$defs/workoutReference"
+    },
+    "plan": { "$ref": "#/$defs/planPosition" },
+    "targets": {
+      "description": "What the person was asked to do where it differed from the workout, after adjustments and progressions. Keyed by step ID.",
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "common.schema.json#/$defs/stepTargets" }
+    },
+    "exercises": {
+      "description": "Every exercise in sets, keyed by exercise ID, so the log can be read without the workout.",
+      "type": "object",
+      "propertyNames": { "$ref": "common.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/exercise" }
+    },
+    "sets": {
+      "description": "Every set performed, in the order it was done. Leave out sets that were not attempted.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/set" }
+    },
+    "blockResults": {
+      "description": "Scores for whole blocks, such as AMRAP rounds or a for-time finish.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/blockResult" }
+    },
+    "rpe": { "description": "How hard the whole session felt.", "$ref": "#/$defs/rpe" },
+    "notes": { "$ref": "common.schema.json#/$defs/text" },
+    "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+  },
+  "required": ["format", "formatVersion", "id", "startedAt", "completed", "exercises", "sets"],
+  "dependentRequired": {
+    "plan": ["workout"],
+    "targets": ["workout"],
+    "blockResults": ["workout"]
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {
+      "description": "Date and time with the person's UTC offset, e.g. 2026-12-21T06:30:00+10:00.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$"
+    },
+    "rpe": { "type": "number", "minimum": 1, "maximum": 10 },
+    "planPosition": {
+      "description": "Where this session sits in a plan.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "version": { "$ref": "common.schema.json#/$defs/documentVersion" },
+        "startedOn": {
+          "description": "The date the person began this run of the plan. Tells repeat runs of the same plan apart, so it stays the same for the whole run.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "scheduleEntry": { "description": "The ID of the schedule entry followed.", "$ref": "common.schema.json#/$defs/id" },
+        "week": { "description": "The plan week this session counts towards, even if it was done late.", "type": "integer", "minimum": 1 }
+      },
+      "required": ["id", "version", "startedOn", "scheduleEntry", "week"],
+      "additionalProperties": false
+    },
+    "exercise": {
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/title" },
+        "category": { "$ref": "common.schema.json#/$defs/exerciseCategory" }
+      },
+      "required": ["name", "category"],
+      "additionalProperties": false
+    },
+    "set": {
+      "type": "object",
+      "properties": {
+        "step": { "description": "The workout step this set was for. Omit for extra work.", "$ref": "common.schema.json#/$defs/id" },
+        "round": { "description": "Round of the block, or interval of an EMOM, starting at 1.", "type": "integer", "minimum": 1, "default": 1 },
+        "set": { "description": "Set within the round, starting at 1.", "type": "integer", "minimum": 1, "default": 1 },
+        "exercise": { "description": "What was actually done, which may be a substitute.", "$ref": "common.schema.json#/$defs/id" },
+        "warmup": { "description": "True for warm-up sets, so they can be left out of records and totals.", "type": "boolean", "default": false },
+        "side": { "description": "each: the results apply to each side separately. left or right: only that side was worked.", "enum": ["each", "left", "right"] },
+        "reps": { "description": "Good reps completed. 0 is a failed attempt.", "type": "integer", "minimum": 0 },
+        "durationSeconds": { "type": "number", "exclusiveMinimum": 0 },
+        "distanceMetres": { "type": "number", "exclusiveMinimum": 0 },
+        "calories": { "type": "number", "exclusiveMinimum": 0 },
+        "load": { "$ref": "#/$defs/load" },
+        "rir": { "description": "Reps in reserve.", "type": "number", "minimum": 0, "maximum": 10 },
+        "rpe": { "$ref": "#/$defs/rpe" },
+        "averageHeartRate": { "description": "Beats per minute.", "type": "number", "exclusiveMinimum": 0 },
+        "maxHeartRate": { "description": "Beats per minute.", "type": "number", "exclusiveMinimum": 0 },
+        "averagePower": { "description": "Watts.", "type": "number", "minimum": 0 },
+        "averageCadence": { "description": "Per minute (steps, pedal revolutions or strokes).", "type": "number", "minimum": 0 },
+        "averageIncline": { "description": "Percent grade. May be negative.", "type": "number" },
+        "completedAt": { "$ref": "#/$defs/timestamp" },
+        "notes": { "$ref": "common.schema.json#/$defs/text" },
+        "extensions": { "$ref": "common.schema.json#/$defs/extensions" }
+      },
+      "required": ["exercise"],
+      "anyOf": [
+        { "required": ["reps"] },
+        { "required": ["durationSeconds"] },
+        { "required": ["distanceMetres"] },
+        { "required": ["calories"] }
+      ],
+      "dependentRequired": { "round": ["step"], "set": ["step"] },
+      "additionalProperties": false
+    },
+    "load": {
+      "description": "Omit for plain bodyweight.",
+      "type": "object",
+      "properties": {
+        "value": { "type": "number", "minimum": 0 },
+        "unit": { "enum": ["kg", "lb"] },
+        "basis": {
+          "description": "total: everything lifted, including the bar. per-implement: each dumbbell or kettlebell. added: extra weight on a bodyweight exercise. assistance: weight taken off by a machine or band.",
+          "enum": ["total", "per-implement", "added", "assistance"],
+          "default": "total"
+        }
+      },
+      "required": ["value", "unit"],
+      "additionalProperties": false
+    },
+    "blockResult": {
+      "type": "object",
+      "properties": {
+        "block": { "description": "Position of the block in the workout, starting at 1.", "type": "integer", "minimum": 1 },
+        "rounds": { "description": "Full rounds completed.", "type": "integer", "minimum": 0 },
+        "extraReps": { "description": "Reps completed in the unfinished last round.", "type": "integer", "minimum": 0 },
+        "durationSeconds": { "description": "Time taken for the whole block.", "type": "number", "exclusiveMinimum": 0 },
+        "notes": { "$ref": "common.schema.json#/$defs/text" }
+      },
+      "required": ["block"],
+      "anyOf": [{ "required": ["rounds"] }, { "required": ["durationSeconds"] }],
+      "additionalProperties": false
+    }
+  }
+}
