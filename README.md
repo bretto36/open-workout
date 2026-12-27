@@ -107,6 +107,24 @@ Logs are personal data. Keep them private unless the person chooses to share the
 4. For `all-sets-at-max-volume`, every prescribed set in every round must reach `max`, or `value` if there is no range. Use the log's `targets` first, then the workout.
 5. For a `load` change, add to the lowest load used across those sets.
 
+`sessionTargets` does this, and applies the entry's adjustments. It returns only the targets that differ from the workout, ready for the log's `targets`:
+
+```js
+import { sessionTargets, whatProgressed } from 'open-workout';
+
+sessionTargets({ plan, workouts, logs, startedOn: '2026-12-14', scheduleEntry: 'strength-base', week: 2 });
+// { 'squat-work': { intensity: [{ type: 'load', value: 62.5, unit: 'kg' }, ...] } }
+
+whatProgressed({ plan, workouts, logs, log }); // what a finished session changes about the next one
+```
+
+It also settles what the rules above leave open:
+
+- If the last session did not earn an increase, there is no load target, so apps start from the load last used.
+- `volume` and `sets` changes build up once for each session or week that earned them.
+- `week-completed` counts only weeks before the one being planned.
+- Loads stay in the unit the person used. Barbell loads round to 2.5 kg or 5 lb, or to a smaller plate when the plan adds less than that.
+
 ## Versioning
 
 - `formatVersion` is the version of this format. `version` is the version of the document.
